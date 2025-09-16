@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Appointments</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root {
+      --bg: #f5f7fb;
+      --text: #111827;
+      --muted: #6b7280;
+      --card: #ffffff;
+      --border: #e5e7eb;
+      --shadow: 0 1px 2px rgba(0,0,0,.06), 0 1px 3px rgba(0,0,0,.1);
+      --empty-bg: #f3f4f6;
+      --empty-text: #9ca3af;
+      --accent: #2563eb;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      color: var(--text);
+      background: var(--bg);
+    }
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: .2px;
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      padding: 8px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      box-shadow: var(--shadow);
+    }
+    .btn:hover { border-color: #d1d5db; }
+    .btn.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+    .subtext {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 16px;
+    }
+
+    .section {
+      margin-top: 20px;
+    }
+    .section-header {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      font-size: 12px;
+      color: var(--muted);
+      background: #eef2ff;
+      border: 1px solid #e5e7eb;
+      border-radius: 999px;
+      padding: 2px 8px;
+    }
+
+    .list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      width: 100%;
+    }
+    @media (min-width: 560px) {
+      .list { grid-template-columns: 1fr 1fr; }
+    }
+    @media (min-width: 880px) {
+      .list { grid-template-columns: 1fr 1fr 1fr; }
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-height: 92px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .time {
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .pid {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .phone {
+      font-size: 14px;
+      color: var(--text);
+      font-weight: 600;
+      word-break: break-all;
+    }
+    .empty {
+      background: var(--empty-bg);
+      color: var(--empty-text);
+      border-style: dashed;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-transform: uppercase;
+      letter-spacing: .8px;
+      font-weight: 700;
+    }
+
+    .loading, .error {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: var(--shadow);
+      margin-top: 12px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .error { color: #b91c1c; border-color: #fecaca; background: #fff7f7; }
+    footer {
+      margin-top: 28px;
+      color: var(--muted);
+      font-size: 12px;
+      text-align: center;
+    }
+    code { background: #eef2ff; padding: 2px 6px; border-radius: 6px; }
+  </style>
+  <script>
+    // Prevent FOUC of unstyled content in some browsers
+    document.documentElement.classList.add('js');
+  </script>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="title">Clinic Appointments</div>
+      <div class="actions">
+        <button id="refreshBtn" class="btn">Refresh</button>
+        <button id="autoBtn" class="btn">Auto: Off</button>
+      </div>
+    </div>
+    <div class="subtext">Lists all slots by part. Booked slots show details; free slots show as Empty.</div>
+
+    <div id="status" class="loading">Loading slots…</div>
+
+    <div id="content" style="display:none;">
+      <div class="section">
+        <div class="section-header">Morning <span id="badge-morning" class="badge"></span></div>
+        <div id="list-morning" class="list"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-header">Afternoon <span id="badge-afternoon" class="badge"></span></div>
+        <div id="list-afternoon" class="list"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-header">Evening <span id="badge-evening" class="badge"></span></div>
+        <div id="list-evening" class="list"></div>
+      </div>
+    </div>
+
+    <footer>
+      API base: <code id="apiBaseEcho"></code>. Change in JS if needed.
+    </footer>
+  </div>
+
+  <script>
+    // Same-origin calls (since this page is served by Flask). Change to
+    // 'http://127.0.0.1:5000' only if you open the file standalone.
+    const API_BASE = '';
+
+    // Partition windows in minutes since midnight (inclusive start, exclusive end)
+    const PARTITIONS = {
+      morning: { start: toMinutes('09:00'), end: toMinutes('12:00') },
+      afternoon: { start: toMinutes('12:00'), end: toMinutes('15:00') },
+      evening: { start: toMinutes('15:00'), end: toMinutes('18:00') },
+    };
+
+    const els = {
+      status: document.getElementById('status'),
+      content: document.getElementById('content'),
+      lists: {
+        morning: document.getElementById('list-morning'),
+        afternoon: document.getElementById('list-afternoon'),
+        evening: document.getElementById('list-evening'),
+      },
+      badges: {
+        morning: document.getElementById('badge-morning'),
+        afternoon: document.getElementById('badge-afternoon'),
+        evening: document.getElementById('badge-evening'),
+      },
+      refreshBtn: document.getElementById('refreshBtn'),
+      autoBtn: document.getElementById('autoBtn'),
+      apiBaseEcho: document.getElementById('apiBaseEcho'),
+    };
+
+    let autoTimer = null;
+
+    els.apiBaseEcho.textContent = API_BASE || '(same origin)';
+
+    els.refreshBtn.addEventListener('click', () => {
+      loadData(true);
+    });
+
+    els.autoBtn.addEventListener('click', () => {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+        els.autoBtn.textContent = 'Auto: Off';
+        els.autoBtn.classList.remove('primary');
+      } else {
+        loadData(false);
+        autoTimer = setInterval(loadData, 5000);
+        els.autoBtn.textContent = 'Auto: On';
+        els.autoBtn.classList.add('primary');
+      }
+    });
+
+    window.addEventListener('load', () => {
+      loadData();
+    });
+
+    async function loadData(showSpinner = true) {
+      try {
+        if (showSpinner) showLoading('Loading slots…');
+
+        const [appointmentsRes, slotsRes] = await Promise.all([
+          fetch(join(API_BASE, '/ivr/get-all-appointments')),
+          fetch(join(API_BASE, '/ivr/get-all-slots')),
+        ]);
+
+        if (!appointmentsRes.ok || !slotsRes.ok) {
+          const textA = await safeText(appointmentsRes);
+          const textS = await safeText(slotsRes);
+          throw new Error(`API error. Appointments: ${appointmentsRes.status} ${textA} | Slots: ${slotsRes.status} ${textS}`);
+        }
+
+        const appointments = await appointmentsRes.json();
+        const freeCounts = await slotsRes.json();
+
+        render(appointments, freeCounts);
+        showContent();
+      } catch (err) {
+        showError(err.message || String(err));
+      }
+    }
+
+    function render(appointments, freeCounts) {
+      // Normalize and group booked appointments by partition
+      const grouped = { morning: [], afternoon: [], evening: [] };
+
+      for (const appt of Array.isArray(appointments) ? appointments : []) {
+        const timeStr = (appt.time || '').trim();
+        const minutes = parseFlexibleTimeToMinutes(timeStr);
+        if (minutes == null) continue;
+
+        const partition = resolvePartition(minutes);
+        if (!partition) continue;
+
+        grouped[partition].push({
+          patient_id: appt.patient_id,
+          phone: appt.phone,
+          time: minutes,
+          timeLabel: to12Hour(minutes),
+        });
+      }
+
+      // Sort each partition by time
+      Object.keys(grouped).forEach(p => grouped[p].sort((a, b) => a.time - b.time));
+
+      // Render lists and badges
+      ['morning', 'afternoon', 'evening'].forEach(part => {
+        const listEl = els.lists[part];
+        listEl.innerHTML = '';
+
+        // Booked first
+        for (const item of grouped[part]) {
+          listEl.appendChild(cardBooked(item));
+        }
+
+        // Then free (empty) based on counts
+        const freeCount = Number(freeCounts?.[part] ?? 0);
+        for (let i = 0; i < freeCount; i++) {
+          listEl.appendChild(cardEmpty());
+        }
+
+        const bookedCount = grouped[part].length;
+        els.badges[part].textContent = `${bookedCount} booked · ${freeCount} free`;
+      });
+    }
+
+    // UI helpers
+    function cardBooked(item) {
+      const card = document.createElement('div');
+      card.className = 'card';
+      const header = document.createElement('div');
+      header.className = 'card-header';
+
+      const time = document.createElement('div');
+      time.className = 'time';
+      time.textContent = item.timeLabel;
+
+      const pid = document.createElement('div');
+      pid.className = 'pid';
+      pid.textContent = `Patient #${item.patient_id}`;
+
+      header.appendChild(time);
+      header.appendChild(pid);
+
+      const phone = document.createElement('div');
+      phone.className = 'phone';
+      phone.textContent = `Phone: ${item.phone}`;
+
+      card.appendChild(header);
+      card.appendChild(phone);
+      return card;
+    }
+
+    function cardEmpty() {
+      const card = document.createElement('div');
+      card.className = 'card empty';
+      card.textContent = 'Empty';
+      return card;
+    }
+
+    function showLoading(msg) {
+      els.status.className = 'loading';
+      els.status.textContent = msg;
+      els.status.style.display = '';
+      els.content.style.display = 'none';
+    }
+    function showError(msg) {
+      els.status.className = 'error';
+      els.status.textContent = `Failed to load: ${msg}`;
+      els.status.style.display = '';
+      els.content.style.display = 'none';
+    }
+    function showContent() {
+      els.status.style.display = 'none';
+      els.content.style.display = '';
+    }
+
+    // Time helpers
+    function toMinutes(hhmm24) {
+      const [h, m] = hhmm24.split(':').map(Number);
+      if (Number.isNaN(h) || Number.isNaN(m)) return null;
+      return h * 60 + m;
+    }
+
+    function parseFlexibleTimeToMinutes(input) {
+      if (!input) return null;
+      const s = input.toString().trim().toUpperCase();
+
+      // Try 12-hour like "09:00 AM", "2:30PM"
+      const twelve = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+      if (twelve) {
+        let h = Number(twelve[1]);
+        const m = Number(twelve[2]);
+        const mer = twelve[3];
+        if (h === 12) h = 0;
+        if (mer === 'PM') h += 12;
+        return h * 60 + m;
+      }
+
+      // Try 24-hour "09:00", "15:30"
+      const twentyFour = s.match(/^(\d{2}):(\d{2})$/);
+      if (twentyFour) {
+        return toMinutes(s);
+      }
+      return null;
+    }
+
+    function to12Hour(minutes) {
+      const h24 = Math.floor(minutes / 60);
+      const m = minutes % 60;
+      const mer = h24 >= 12 ? 'PM' : 'AM';
+      const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+      return `${pad(h12)}:${pad(m)} ${mer}`;
+    }
+
+    function resolvePartition(minutes) {
+      if (inRange(minutes, PARTITIONS.morning)) return 'morning';
+      if (inRange(minutes, PARTITIONS.afternoon)) return 'afternoon';
+      if (inRange(minutes, PARTITIONS.evening)) return 'evening';
+      return null;
+    }
+
+    function inRange(mins, range) {
+      return mins >= range.start && mins < range.end;
+    }
+
+    function pad(n) {
+      return n.toString().padStart(2, '0');
+    }
+
+    // Misc helpers
+    function join(base, path) {
+      if (!base) return path; // same-origin
+      return `${base.replace(/\/+$/, '')}/${path.replace(/^\/+/, '')}`;
+    }
+
+    async function safeText(res) {
+      try { return await res.text(); } catch { return ''; }
+    }
+  </script>
+</body>
+</html>
+
+
